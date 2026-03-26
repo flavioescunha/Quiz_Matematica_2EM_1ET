@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz de Matemática – 2º EM</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0e0f1a;
+    --surface: #161728;
+    --card: #1e2035;
+    --border: #2d2f50;
+    --accent: #f0b429;
+    --accent2: #7c6af7;
+    --text: #eef0ff;
+    --muted: #8888aa;
+    --correct: #4ade80;
+    --wrong: #f87171;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 80px;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container { position: relative; z-index: 1; width: 100%; max-width: 760px; }
+
+  header { text-align: center; margin-bottom: 48px; }
+  .badge {
+    display: inline-block;
+    background: var(--accent2);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #f0b429 0%, #e879f9 60%, #7c6af7 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { margin-top: 10px; color: var(--muted); font-size: 14px; }
+
+  .steps { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 36px; }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background .3s, transform .3s; }
+  .step-dot.active { background: var(--accent); transform: scale(1.4); }
+  .step-dot.done   { background: var(--accent2); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px 36px;
+    margin-bottom: 20px;
+    animation: slideUp .35s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .field { margin-bottom: 20px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .field input, .field select {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 13px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent2); }
+  .field select option { background: var(--surface); }
+
+  .error-msg { color: var(--wrong); font-size: 13px; margin-top: 6px; display: none; }
+  .error-msg.show { display: block; }
+
+  .q-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .q-number {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(240,180,41,.1);
+    border: 1px solid rgba(240,180,41,.25);
+    border-radius: 6px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+  .q-text { font-size: 16px; line-height: 1.65; color: var(--text); }
+  .q-text strong { color: var(--accent); }
+
+  .answer-wrap { position: relative; }
+  .answer-input {
+    width: 100%;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .answer-input:focus { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(124,106,247,.15); }
+  .answer-input:disabled { opacity: .75; cursor: not-allowed; }
+
+  .hint-box {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .hint-box span { color: var(--accent); font-size: 16px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 28px;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: .04em;
+    cursor: pointer;
+    border: none;
+    transition: transform .15s, box-shadow .2s, opacity .2s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #e87d10); color: #111; box-shadow: 0 4px 20px rgba(240,180,41,.3); }
+  .btn-primary:hover { box-shadow: 0 6px 28px rgba(240,180,41,.45); }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+  .btn-purple { background: linear-gradient(135deg, var(--accent2), #9d6af7); color: #fff; box-shadow: 0 4px 20px rgba(124,106,247,.35); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+
+  .progress-wrap { background: var(--border); border-radius: 99px; height: 5px; margin-bottom: 28px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .4s ease; }
+
+  /* Loading overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(14,15,26,.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 16px;
+    display: none;
+  }
+  .overlay.show { display: flex; }
+  .spinner {
+    width: 44px; height: 44px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay p { color: var(--muted); font-size: 14px; }
+
+  /* Blocked screen */
+  .blocked-box {
+    text-align: center;
+    padding: 20px 0;
+  }
+  .blocked-icon { font-size: 52px; margin-bottom: 16px; }
+  .blocked-box h2 { font-family: 'Syne', sans-serif; font-size: 1.5rem; margin-bottom: 10px; color: var(--wrong); }
+  .blocked-box p  { color: var(--muted); line-height: 1.6; }
+
+  /* Result */
+  #screen-result { text-align: center; }
+  .score-ring {
+    width: 130px; height: 130px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent) var(--p, 0%), var(--border) 0%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    position: relative;
+  }
+  .score-ring::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--card); }
+  .score-ring span { position: relative; z-index: 1; }
+  #screen-result h2 { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; margin-bottom: 8px; }
+  #screen-result p  { color: var(--muted); margin-bottom: 24px; }
+
+  .result-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; margin-top: 20px; }
+  .result-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .result-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .result-table tr:last-child td { border: none; }
+  .tag-correct { color: var(--correct); font-weight: 600; }
+  .tag-wrong   { color: var(--wrong);   font-weight: 600; }
+
+  /* Sync status badge */
+  .sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 20px;
+  }
+  .sync-badge.ok   { background: rgba(74,222,128,.1); color: var(--correct); border: 1px solid rgba(74,222,128,.25); }
+  .sync-badge.fail { background: rgba(248,113,113,.1); color: var(--wrong);  border: 1px solid rgba(248,113,113,.25); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div class="overlay" id="overlay">
+  <div class="spinner"></div>
+  <p id="overlay-msg">Verificando...</p>
+</div>
+
+<div class="container">
+
+  <header>
+    <div class="badge">2º Ano – Ensino Médio</div>
+    <h1>Quiz de Matemática</h1>
+    <p>Chocolate, cones e caçambas 🍫📐</p>
+  </header>
+
+  <!-- ── TELA 1: IDENTIFICAÇÃO ── -->
+  <div id="screen-id" class="screen active">
+    <div class="card">
+      <div class="q-header" style="margin-bottom:24px">
+        <div class="q-number">Identificação</div>
+        <div class="q-text" style="font-size:15px">Informe seus dados para começar</div>
+      </div>
+
+      <div class="field">
+        <label>Nome Completo</label>
+        <select id="sel-name">
+          <option value="">— Selecione seu nome —</option>
+          <option>BRENO BERNARDES MOTTA</option>
+          <option>DANIEL SILVA CAETANO DE MIRANDA</option>
+          <option>DAVI JOB FELIX MOREIRA</option>
+          <option>DAVI PEREIRA DE CARVALHO</option>
+          <option>ELOISA MONTEIRO LOPES</option>
+          <option>EMILY LOPES BRASIL</option>
+          <option>GABRIEL MEIRA SOUZA</option>
+          <option>GEOVANA MARIANY DE OLIVEIRA</option>
+          <option>GUILHERME REBOUÇAS FALCÃO MOURA</option>
+          <option>GUSTAVO MATEUS LAURIA DA SILVA</option>
+          <option>HENRIQUE LIMA DA SILVA</option>
+          <option>JOÃO PEDRO RAMOS</option>
+          <option>LAURA SOARES IGNACIO</option>
+          <option>MANUELA BARROS VIEIRA DA SILVA</option>
+          <option>MANUELLA VITÓRIA MARTINS DE CALDAS</option>
+          <option>MARIANA CAVALARE DOS SANTOS</option>
+          <option>MELISSA KETLYN MOREIRA RIBEIRO</option>
+          <option>MELISSA NASCIMENTO DA SILVA</option>
+          <option>PEDRO HENRIQUE PINHEIRO DE OLIVEIRA</option>
+          <option>RODRIGO MARCOS DOS SANTOS LYRA</option>
+          <option>STHEFANY RIBEIRO DE SOUZA</option>
+          <option>VINICIUS VASILIAUSKAS SANTOS</option>
+          <option>YURI DOS ANJOS CORREA</option>
+        </select>
+        <div class="error-msg" id="err-name">Por favor, selecione seu nome.</div>
+      </div>
+
+      <div class="field">
+        <label>RM</label>
+        <input type="number" id="inp-rm" placeholder="Digite seu RM" />
+        <div class="error-msg" id="err-rm">RM inválido para este nome. Verifique e tente novamente.</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="validateId()">Começar Quiz →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TELA: BLOQUEADO ── -->
+  <div id="screen-blocked" class="screen">
+    <div class="card blocked-box">
+      <div class="blocked-icon">🔒</div>
+      <h2>Quiz já respondido</h2>
+      <p>Você já enviou suas respostas anteriormente.<br>
+         Apenas o professor pode liberar uma nova tentativa.</p>
+    </div>
+  </div>
+
+  <!-- ── TELA 2: QUESTÕES ── -->
+  <div id="screen-quiz" class="screen">
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="steps" id="steps-row"></div>
+    <div id="questions-container"></div>
+    <div class="btn-row" id="nav-row">
+      <button class="btn btn-secondary" id="btn-prev" onclick="navigate(-1)">← Anterior</button>
+      <button class="btn btn-primary"   id="btn-next" onclick="navigate(1)">Próxima →</button>
+      <button class="btn btn-purple"    id="btn-finish" onclick="finish()" style="display:none">Enviar Respostas ✓</button>
+    </div>
+  </div>
+
+  <!-- ── TELA 3: RESULTADO ── -->
+  <div id="screen-result" class="screen">
+    <div class="card">
+      <div class="score-ring" id="score-ring"><span id="score-text">–</span></div>
+      <h2 id="result-title"></h2>
+      <p id="result-sub"></p>
+
+      <div id="sync-status"></div>
+
+      <table class="result-table" id="result-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Questão</th><th>Sua Resposta</th><th>Gabarito</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="result-tbody"></tbody>
+      </table>
+
+      <div class="btn-row" style="justify-content:center;margin-top:28px">
+        <button class="btn btn-purple" onclick="downloadXLSX()">⬇ Baixar cópia (xlsx)</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  ⚙️  CONFIGURAÇÃO — Cole a URL do seu Web App aqui
+// ════════════════════════════════════════════════════
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzkleYWjD9p0amoKfaaUZoSC65RJthtw0KCP6o1CLdB0M5I-0gUfsClhFzMA6m5ui_Rxg/exec";
+// Exemplo: "https://script.google.com/macros/s/AKfycb.../exec"
+// ════════════════════════════════════════════════════
+
+const STUDENTS = {
+  "BRENO BERNARDES MOTTA": 1224,
+  "DANIEL SILVA CAETANO DE MIRANDA": 1228,
+  "DAVI JOB FELIX MOREIRA": 1940,
+  "DAVI PEREIRA DE CARVALHO": 1262,
+  "ELOISA MONTEIRO LOPES": 1210,
+  "EMILY LOPES BRASIL": 1260,
+  "GABRIEL MEIRA SOUZA": 1211,
+  "GEOVANA MARIANY DE OLIVEIRA": 2529,
+  "GUILHERME REBOUÇAS FALCÃO MOURA": 1221,
+  "GUSTAVO MATEUS LAURIA DA SILVA": 1254,
+  "HENRIQUE LIMA DA SILVA": 2172,
+  "JOÃO PEDRO RAMOS": 1536,
+  "LAURA SOARES IGNACIO": 1973,
+  "MANUELA BARROS VIEIRA DA SILVA": 2307,
+  "MANUELLA VITÓRIA MARTINS DE CALDAS": 1244,
+  "MARIANA CAVALARE DOS SANTOS": 2541,
+  "MELISSA KETLYN MOREIRA RIBEIRO": 1949,
+  "MELISSA NASCIMENTO DA SILVA": 1929,
+  "PEDRO HENRIQUE PINHEIRO DE OLIVEIRA": 1206,
+  "RODRIGO MARCOS DOS SANTOS LYRA": 1257,
+  "STHEFANY RIBEIRO DE SOUZA": 1298,
+  "VINICIUS VASILIAUSKAS SANTOS": 1299,
+  "YURI DOS ANJOS CORREA": 2663
+};
+
+const QUESTIONS = [
+  { id:1, text:`Para calcular quantos doces podem ser feitos com <strong>3 kg</strong> de chocolate, sabendo a massa do doce em gramas, o aluno deve primeiramente converter 3 kg para <strong>____</strong> gramas.`, hint:null, answer:"3000", placeholder:"Digite o número de gramas" },
+  { id:2, text:`Um novo molde de chocolate tem formato <strong>cônico</strong> com raio de <strong>3 cm</strong> e altura de <strong>10 cm</strong>. Adotando π = 3, calcule o volume desse doce em cm³.`, hint:"Fórmula: V = (1/3) × π × r² × h", answer:"90", placeholder:"Digite o volume em cm³" },
+  { id:3, text:`Associe as dimensões do <strong>retângulo pontilhado</strong> da Figura 1:<br>(1) Altura &nbsp; (2) Comprimento &nbsp; (3) Largura interna<br>(a) 1130 mm &nbsp; (b) 457 mm &nbsp; (c) 1325 mm<br><br>Responda no formato: <em>1b2c3a</em>`, hint:"📐 Observe as dimensões da caçamba pontilhada na Figura 1.", answer:"1b2c3a", placeholder:"Ex: 1a2b3c" },
+  { id:4, text:`Ordene os passos para calcular a quantidade total de <em>guarda-chuva de chocolate</em>:<br>(a) Dividir a massa total pela massa unitária<br>(b) Calcular o volume do cone<br>(c) Achar a massa de 1 doce<br><br>Responda com as letras em ordem:`, hint:null, answer:"bca", placeholder:"Ex: abc" },
+  { id:5, text:`Ordene os passos para achar a <strong>capacidade da caçamba em litros</strong>:<br>(a) Multiplicar as 3 dimensões em m<br>(b) Converter mm para m<br>(c) Multiplicar por 1000<br><br>Responda com as letras em ordem:`, hint:"📐 Use as dimensões do retângulo pontilhado da Figura 1.", answer:"bac", placeholder:"Ex: abc" },
+  { id:6, text:`Na Figura 1, qual é a medida exata do <strong>comprimento da caçamba</strong> (retângulo pontilhado) em <strong>metros</strong>?`, hint:"📐 O comprimento em mm está indicado na vista lateral/superior.", answer:"1,325", placeholder:"Ex: 1,000" },
+  { id:7, text:`A grandeza física que determina o <strong>espaço tridimensional</strong> ocupado pelo retângulo pontilhado na Figura 1 é o <strong>____</strong>.`, hint:null, answer:"volume", placeholder:"Digite a grandeza" },
+  { id:8, text:`Um cone tem raio de base <strong>2 cm</strong> e altura <strong>5 cm</strong> (use π = 3). A densidade do chocolate é <strong>1,5 g/cm³</strong>. Calcule a massa aproximada desse doce em gramas.`, hint:"Fórmula: V = (1/3) × π × r² × h &nbsp;|&nbsp; m = d × V", answer:"30", placeholder:"Digite a massa em g" },
+  { id:9, text:`Na Figura 1, a largura total do veículo é <strong>1750 mm</strong>. Em metros, esse valor equivale a:<br>(a) 17,5 &nbsp; (b) 1,75 &nbsp; (c) 0,175<br><br>Responda apenas com a letra.`, hint:null, answer:"b", placeholder:"a, b ou c" },
+  { id:10, text:`Um doce de chocolate tem volume calculado de <strong>50 cm³</strong> e densidade de <strong>1,2 g/cm³</strong>. Calcule a <strong>massa total</strong> desse doce em gramas.`, hint:"Fórmula: m = densidade × volume", answer:"60", placeholder:"Digite a massa em g" }
+];
+
+let studentName = "", studentRM = 0;
+let current = 0;
+let answers = new Array(QUESTIONS.length).fill("");
+
+/* ── Overlay ── */
+function showOverlay(msg) {
+  document.getElementById('overlay-msg').textContent = msg;
+  document.getElementById('overlay').classList.add('show');
+}
+function hideOverlay() { document.getElementById('overlay').classList.remove('show'); }
+
+/* ── Screens ── */
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ── Validate ID ── */
+async function validateId() {
+  const sel = document.getElementById('sel-name');
+  const inp = document.getElementById('inp-rm');
+  let ok = true;
+
+  document.getElementById('err-name').classList.remove('show');
+  document.getElementById('err-rm').classList.remove('show');
+
+  if (!sel.value) { document.getElementById('err-name').classList.add('show'); ok = false; }
+  if (ok) {
+    const rm = parseInt(inp.value, 10);
+    if (isNaN(rm) || STUDENTS[sel.value] !== rm) {
+      document.getElementById('err-rm').classList.add('show'); ok = false;
+    }
+  }
+  if (!ok) return;
+
+  studentName = sel.value;
+  studentRM   = parseInt(inp.value, 10);
+
+  // Check if already submitted
+  showOverlay("Verificando tentativas anteriores…");
+  try {
+    const res  = await fetch(`${SCRIPT_URL}?action=check&rm=${studentRM}`);
+    const data = await res.json();
+    hideOverlay();
+
+    if (data.exists) {
+      show('screen-blocked');
+      return;
+    }
+  } catch(err) {
+    hideOverlay();
+    // If offline/error, allow continuing (will recheck on submit)
+    console.warn("Erro ao verificar:", err);
+  }
+
+  buildQuiz();
+  show('screen-quiz');
+}
+
+/* ── Build Quiz ── */
+function buildQuiz() {
+  const steps = document.getElementById('steps-row');
+  steps.innerHTML = '';
+  QUESTIONS.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'step-dot' + (i === 0 ? ' active' : '');
+    d.id = 'dot-' + i;
+    steps.appendChild(d);
+  });
+
+  const cont = document.getElementById('questions-container');
+  cont.innerHTML = '';
+  QUESTIONS.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'qcard-' + i;
+    card.style.display = i === 0 ? 'block' : 'none';
+
+    const hintHTML = q.hint
+      ? `<div class="hint-box"><span>💡</span><div>${q.hint}</div></div>`
+      : '';
+
+    card.innerHTML = `
+      <div class="q-header">
+        <div class="q-number">Questão ${i+1} / ${QUESTIONS.length}</div>
+      </div>
+      <p class="q-text" style="margin-bottom:20px">${q.text}</p>
+      ${hintHTML}
+      <div class="answer-wrap">
+        <input class="answer-input" id="ans-${i}"
+               type="text"
+               placeholder="${q.placeholder}"
+               oninput="saveAnswer(${i})"
+               value="${answers[i]}">
+      </div>
+    `;
+    cont.appendChild(card);
+  });
+
+  updateNav(); updateProgress();
+}
+
+function saveAnswer(i) {
+  answers[i] = document.getElementById('ans-'+i).value.trim();
+  updateDot(i);
+  updateProgress();
+}
+
+function updateDot(i) {
+  const dot = document.getElementById('dot-'+i);
+  if (!dot) return;
+  dot.classList.remove('active','done');
+  if (i === current) dot.classList.add('active');
+  else if (answers[i]) dot.classList.add('done');
+}
+
+function navigate(dir) {
+  saveAnswer(current);
+  document.getElementById('qcard-'+current).style.display = 'none';
+  document.getElementById('dot-'+current).classList.remove('active');
+  if (answers[current]) document.getElementById('dot-'+current).classList.add('done');
+
+  current = Math.max(0, Math.min(QUESTIONS.length-1, current+dir));
+
+  document.getElementById('qcard-'+current).style.display = 'block';
+  document.getElementById('dot-'+current).classList.add('active');
+  document.getElementById('dot-'+current).classList.remove('done');
+
+  updateNav(); updateProgress();
+}
+
+function updateNav() {
+  document.getElementById('btn-prev').disabled = current === 0;
+  const last = current === QUESTIONS.length-1;
+  document.getElementById('btn-next').style.display   = last ? 'none' : 'inline-flex';
+  document.getElementById('btn-finish').style.display = last ? 'inline-flex' : 'none';
+}
+
+function updateProgress() {
+  const pct = (answers.filter(a=>a).length / QUESTIONS.length) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+/* ── Finish ── */
+function normalise(s) {
+  return (s||'').trim().toLowerCase().replace(/\s+/g,'').replace(/\./g,',');
+}
+
+async function finish() {
+  saveAnswer(current);
+
+  let score = 0;
+  const tbody = document.getElementById('result-tbody');
+  tbody.innerHTML = '';
+
+  QUESTIONS.forEach((q, i) => {
+    const userRaw = answers[i] || '';
+    const correct = normalise(q.answer) === normalise(userRaw);
+    if (correct) score++;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${i+1}</td>
+      <td style="max-width:220px;line-height:1.4">${q.text.replace(/<[^>]+>/g,'').slice(0,55)}…</td>
+      <td>${userRaw || '<em style="color:var(--muted)">—</em>'}</td>
+      <td><strong>${q.answer}</strong></td>
+      <td class="${correct?'tag-correct':'tag-wrong'}">${correct?'✓':'✗'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  const pct = Math.round((score/QUESTIONS.length)*100);
+  document.getElementById('score-ring').style.setProperty('--p', pct+'%');
+  document.getElementById('score-text').textContent = score+'/'+QUESTIONS.length;
+
+  const titles = ['Continue estudando!','Bom esforço!','Muito bem!','Excelente!','Perfeito! 🎉'];
+  document.getElementById('result-title').textContent = titles[Math.min(4,Math.floor(score/QUESTIONS.length*4.99))];
+  document.getElementById('result-sub').textContent =
+    `${studentName} — RM ${studentRM} — Acertos: ${score} de ${QUESTIONS.length} (${pct}%)`;
+
+  show('screen-result');
+
+  // Send to Google Sheets
+  const nota = ((score/QUESTIONS.length)*10).toFixed(1);
+  const payload = {
+    nome: studentName,
+    rm:   studentRM,
+    respostas: answers.map((a,i) => {
+      const c = normalise(QUESTIONS[i].answer) === normalise(a);
+      return a + (c ? ' ✓' : ' ✗');
+    }),
+    acertos: score,
+    nota
+  };
+
+  showOverlay("Salvando respostas na planilha…");
+  try {
+    const res  = await fetch(`${SCRIPT_URL}?action=submit&rm=${studentRM}&payload=${encodeURIComponent(JSON.stringify(payload))}`);
+    const data = await res.json();
+    hideOverlay();
+
+    const syncEl = document.getElementById('sync-status');
+    if (data.ok) {
+      syncEl.innerHTML = `<div class="sync-badge ok"><div class="sync-dot"></div> Respostas salvas na planilha do professor ✓</div>`;
+    } else {
+      syncEl.innerHTML = `<div class="sync-badge fail"><div class="sync-dot"></div> Não foi possível salvar online. Baixe o xlsx abaixo.</div>`;
+    }
+  } catch(err) {
+    hideOverlay();
+    const syncEl = document.getElementById('sync-status');
+    syncEl.innerHTML = `<div class="sync-badge fail"><div class="sync-dot"></div> Sem conexão. Baixe o xlsx e envie ao professor.</div>`;
+  }
+
+  downloadXLSX();
+}
+
+/* ── XLSX local copy ── */
+function downloadXLSX() {
+  const now  = new Date().toLocaleString('pt-BR');
+  const wb   = XLSX.utils.book_new();
+
+  const sc = QUESTIONS.filter((q,i)=>normalise(q.answer)===normalise(answers[i]||'')).length;
+  const nota = ((sc/QUESTIONS.length)*10).toFixed(1);
+
+  const rows = [
+    ['Nome','RM','Data/Hora',...QUESTIONS.map((_,i)=>'Q'+(i+1)),'Acertos','Nota (0-10)'],
+    [studentName, studentRM, now,
+      ...answers.map((a,i)=>{ const c=normalise(QUESTIONS[i].answer)===normalise(a); return a+(c?' ✓':' ✗'); }),
+      sc, nota
+    ]
+  ];
+  const ws1 = XLSX.utils.aoa_to_sheet(rows);
+  ws1['!cols'] = [{wch:36},{wch:8},{wch:20},...QUESTIONS.map(()=>({wch:14})),{wch:10},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Respostas');
+
+  const gab = [['#','Questão','Gabarito','Resposta','Resultado']];
+  QUESTIONS.forEach((q,i)=>{
+    const c = normalise(q.answer)===normalise(answers[i]||'');
+    gab.push([i+1, q.text.replace(/<[^>]+>/g,'').slice(0,80), q.answer, answers[i]||'', c?'CERTO':'ERRADO']);
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(gab);
+  ws2['!cols'] = [{wch:4},{wch:80},{wch:14},{wch:16},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Gabarito');
+
+  XLSX.writeFile(wb, `quiz_${studentName.split(' ')[0]}_RM${studentRM}.xlsx`);
+}
+</script>
+</body>
+</html>
